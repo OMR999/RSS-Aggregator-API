@@ -1,98 +1,189 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# 🚀 RSS Aggregator API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A professional, modular backend RSS Aggregator API built with **NestJS**, **TypeScript**, **TypeORM**, and **MySQL**. It features JWT-based authentication, personalized RSS feed subscriptions, interactive API documentation, read/unread status tracking, and background synchronization via scheduled cron jobs.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## 🗺️ System Architecture
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+The project follows a **modular architecture** design. The backend logic is organized into highly cohesive, loosely coupled modules (`UsersModule` and `FeedsModule`), ensuring scalability, clear boundaries, and clean dependency lines.
 
-## Project setup
+### Request-Response Flow Diagram
 
-```bash
-$ npm install
+```mermaid
+graph TD
+    User([Client / Postman]) -->|HTTP Request| Main[src/main.ts]
+    Main -->|Pipes & Validation| Controller{Controllers}
+    Controller -->|Auth Guard| JwtGuard[JwtAuthGuard / Passport]
+    JwtGuard -->|Valid Token| FeedsController[src/feeds/feeds.controller.ts]
+    JwtGuard -->|Valid Token| UsersController[src/users/users.controller.ts]
+    
+    FeedsController -->|Injects| FeedsService[src/feeds/feeds.service.ts]
+    UsersController -->|Injects| UsersService[src/users/users.service.ts]
+    
+    FeedsService -->|Fetches| Parser[rss-parser]
+    Parser -->|Queries| RSS_Feed_URL(External RSS Endpoints)
+    
+    FeedsService -->|TypeORM| DB[(MySQL Database)]
+    UsersService -->|TypeORM| DB
 ```
 
-## Compile and run the project
+---
 
-```bash
-# development
-$ npm run start
+## 💾 Database Schema
 
-# watch mode
-$ npm run start:dev
+The database model is designed to support multi-user subscriptions and item read status tracking without duplicating data.
 
-# production mode
-$ npm run start:prod
+```mermaid
+erDiagram
+    User ||--o{ Subscription : "has"
+    Feed ||--o{ Subscription : "has"
+    Feed ||--o{ FeedItem : "contains"
+    User ||--o{ ReadStatus : "tracks"
+    FeedItem ||--o{ ReadStatus : "tracks"
+
+    User {
+        int id PK
+        string userName "Unique"
+        string password "Hashed (bcrypt)"
+    }
+    Feed {
+        int id PK
+        string title
+        string url "Unique"
+        string description
+        timestamp createdAt
+    }
+    FeedItem {
+        int id PK
+        string title
+        string link "Indexed"
+        text content
+        string pubDate
+        int feedId FK
+    }
+    Subscription {
+        int id PK
+        int userId FK
+        int feedId FK
+    }
+    ReadStatus {
+        int id PK
+        int userId FK
+        int itemId FK "Unique composite: [userId, itemId]"
+    }
 ```
 
-## Run tests
+---
+
+## 🛠️ Tech Stack & Key Libraries
+
+- **Framework:** [NestJS](https://nestjs.com/) (V11) - A progressive Node.js framework for building efficient, reliable, and scalable server-side applications.
+- **Language:** [TypeScript](https://www.typescriptlang.org/) - Structured, typed JavaScript for reliable development.
+- **Database:** [MySQL](https://www.mysql.com/) (V8) - Relational DBMS for strong consistency.
+- **ORM:** [TypeORM](https://typeorm.io/) - Active record and data mapper patterns implementation for SQL.
+- **Authentication:** [Passport.js](http://www.passportjs.org/) & [JSON Web Tokens (JWT)](https://jwt.io/) - Robust authentication and bearer token validation.
+- **Scheduler:** [@nestjs/schedule](https://docs.nestjs.com/techniques/task-scheduling) - For background RSS feeds polling and updates.
+- **Parser:** [rss-parser](https://www.npmjs.com/package/rss-parser) - A lightweight XML to JSON parser for RSS feeds.
+- **Documentation:** [Swagger / OpenAPI](https://swagger.io/) - Automated, interactive API documentation.
+
+---
+
+## ✨ Design Patterns & Clean Code Features
+
+Hiring managers will find the following clean code practices and design patterns demonstrated in this codebase:
+
+1. **Dependency Injection (DI) & Inversion of Control (IoC):** Built-in NestJS DI decoupling service implementations from controller routing.
+2. **Modular Organization:** Separate domain folders (`src/users`, `src/feeds`) encapsulate entities, modules, services, and controllers to mimic a production-level modular monolith.
+3. **Data Transfer Objects (DTOs) & Validation:** Strict typing on incoming payloads using Class-DTOs paired with `class-validator` and NestJS `ValidationPipe` to filter and secure controller endpoints.
+4. **Passport Guard & Strategies:** Clean separation of auth policy via the `JwtStrategy` [src/users/jwt.strategy.ts](./src/users/jwt.strategy.ts).
+5. **Scheduled Task Workers (Cron Jobs):** Background polling is handled in a decoupled way via `@Cron()` worker methods [src/feeds/feeds.service.ts](./src/feeds/feeds.service.ts).
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Node.js** (v18 or higher)
+- **MySQL** database server running locally or remotely
+
+### 1. Installation
+
+Clone the repository and install dependencies:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+git clone <your-repository-url>
+cd rss-aggregator-api
+npm install
 ```
 
-## Deployment
+### 2. Environment Variables Setup
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Copy the example environment configuration:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cp .env.example .env
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Configure your credentials in the newly created `.env` file:
 
-## Resources
+```env
+# Database Credentials
+DATABASE_HOST=localhost
+DATABASE_PORT=3306
+DATABASE_USER=your_db_username
+DATABASE_PASSWORD=your_db_password
+DATABASE_NAME=rss_aggregator
 
-Check out a few resources that may come in handy when working with NestJS:
+# Auth Configuration
+JWT_SECRET=your_super_secure_secret_key
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+> [!NOTE]
+> The database specified in `DATABASE_NAME` must be created in MySQL before starting the application.
 
-## Support
+### 3. Running the Application
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+# Start in development watch mode
+npm run start:dev
 
-## Stay in touch
+# Start in production mode
+npm run build
+npm run start:prod
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Once the application starts, open **[http://localhost:3000/api](http://localhost:3000/api)** in your browser to view the interactive Swagger API documentation.
 
-## License
+---
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## 📖 API Documentation (Swagger)
+
+All API endpoints are fully documented with request schemas, validation parameters, and response structures.
+
+### Users Endpoint (`/users`)
+- `POST /users/signup` - Register a new user profile.
+- `POST /users/login` - Authenticate credentials and receive a signed JWT token.
+
+### Feeds Endpoint (`/feeds`)
+- `POST /feeds/subscribe` *(Authenticated)* - Subscribe to an RSS feed URL. (Auto-registers the feed if it's the first subscription).
+- `GET /feeds/my-subscriptions` *(Authenticated)* - Get personalized feed list with unread article status.
+- `GET /feeds` *(Public)* - Get all registered feeds and items.
+- `GET /feeds/:id` *(Public)* - Retrieve a single feed and its items.
+- `PATCH /feeds/items/:id/read` *(Authenticated)* - Mark a specific feed article as read.
+- `DELETE /feeds/unfollow/:id` *(Authenticated)* - Unsubscribe from a feed.
+
+---
+
+## 🕒 Background Synchronization
+
+Background updates are managed by a scheduled cron job inside [feeds.service.ts](./src/feeds/feeds.service.ts) configured to poll external RSS sources every 10 minutes:
+
+```typescript
+@Cron(CronExpression.EVERY_10_MINUTES)
+async handleCron() {
+  // Syncs and parses updates from all registered feeds automatically
+}
+```
+This demonstrates how to decouple time-consuming background update jobs from user HTTP requests.
